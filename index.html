@@ -269,14 +269,14 @@ footer{padding-block:28px 60px;color:var(--muted);font-size:15px;border-top:1px 
           <select id="fRegion" name="region"><option value="">선택하세요</option><option>강남구</option><option>서초구</option><option>송파구</option></select></div>
         <div class="f full"><label for="fAddr2">상세주소 (동·호수) <i>*</i></label><input id="fAddr2" name="addressDetail" type="text" placeholder="예: 101동 1203호" maxlength="60"><span class="hint">동과 호수를 함께 적어 주세요.</span></div>
         <fieldset class="f full">
-          <legend>수거 희망일 <i>*</i></legend>
+          <legend>수거 희망일 (최대 3일) <i>*</i></legend>
           <div id="dateBox"></div>
         </fieldset>
         <fieldset class="f full">
           <legend>수거 방식 <i>*</i></legend>
           <div class="opts">
-            <label><input type="radio" name="method" value="대면" checked> 대면 수거</label>
             <label><input type="radio" name="method" value="비대면"> 비대면 수거</label>
+            <label><input type="radio" name="method" value="대면" checked> 대면 수거</label>
           </div>
         </fieldset>
         <fieldset class="f full">
@@ -314,6 +314,7 @@ footer{padding-block:28px 60px;color:var(--muted);font-size:15px;border-top:1px 
 /* 사업자등록번호는 여기 한 줄만 고치면 됩니다. 비워 두면 표시하지 않습니다. */
 const BIZ_NO = "562-06-03749";
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const DATE_MAX = 3;
 const PRICES = [
   { name: "헌옷", price: 400 }, { name: "냄비(후라이팬류)", price: 300 }, { name: "컴퓨터", price: 500 },
   { name: "책", price: 0, free: true }
@@ -373,7 +374,7 @@ function paintSlider() {
 function buildDates() {
   const t = todayYmd();
   const hidden = el("input", { type: "hidden", name: "date", value: "" });
-  const val = el("span", { class: "pickval" }, "수거 희망일을 선택하세요");
+  const val = el("span", { class: "pickval" }, "수거 희망일을 선택하세요 (최대 3일)");
   const trigger = el("button", { type: "button", class: "pickbtn", "aria-haspopup": "listbox", "aria-expanded": "false" }, [val, el("span", { "aria-hidden": "true" }, "▾")]);
   const items = [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const ymd = addDays(t, i);
@@ -390,12 +391,21 @@ function buildDates() {
   list.hidden = true;
   $("dateBox").replaceChildren(hidden, el("div", { class: "pickwrap" }, [trigger, list]));
   const open = (v) => { list.hidden = !v; trigger.setAttribute("aria-expanded", String(v)); };
+  const picked = [];
+  const render = () => {
+    picked.sort();
+    hidden.value = picked.join(", ");
+    val.textContent = picked.length
+      ? picked.map((ymd) => { const x = items.find((i) => i.ymd === ymd); return x.label + (x.tag ? " · " + x.tag : ""); }).join(", ")
+      : "수거 희망일을 선택하세요 (최대 3일)";
+    val.classList.toggle("sel", picked.length > 0);
+    items.forEach((y) => { const on = picked.includes(y.ymd); y.btn.classList.toggle("on", on); y.btn.setAttribute("aria-selected", String(on)); });
+  };
   items.forEach((x) => x.btn.addEventListener("click", () => {
-    hidden.value = x.ymd;
-    val.textContent = x.label + (x.tag ? " · " + x.tag : "");
-    val.classList.add("sel");
-    items.forEach((y) => { y.btn.classList.toggle("on", y === x); y.btn.setAttribute("aria-selected", String(y === x)); });
-    open(false);
+    const idx = picked.indexOf(x.ymd);
+    if (idx >= 0) picked.splice(idx, 1);
+    else if (picked.length < DATE_MAX) picked.push(x.ymd);
+    render();
   }));
   trigger.addEventListener("click", () => open(list.hidden));
 }
@@ -446,9 +456,11 @@ function validate(d, today = todayYmd()) {
   if (!/^0\d{8,10}$/.test(d.phone)) e.push("연락처를 010-0000-0000 형식으로 입력해 주세요. (전화번호는 필수입니다)");
   if (!REGIONS.includes(d.region)) e.push("수거 지역을 선택해 주세요.");
   if (!d.addressDetail) e.push("상세주소(동·호수)를 입력해 주세요.");
-  if (!d.pickupDate) e.push("수거 희망일을 선택해 주세요.");
-  else if (d.pickupDate < today) e.push("수거 희망일은 오늘 이후로 선택해 주세요.");
-  else if (wdOf(d.pickupDate) === "일") e.push("일요일은 휴무입니다. 다른 날짜를 선택해 주세요.");
+  const dates = d.pickupDate ? d.pickupDate.split(", ") : [];
+  if (!dates.length) e.push("수거 희망일을 선택해 주세요.");
+  else if (dates.length > DATE_MAX) e.push("수거 희망일은 최대 3일까지 선택할 수 있어요.");
+  else if (dates.some((x) => x < today)) e.push("수거 희망일은 오늘 이후로 선택해 주세요.");
+  else if (dates.some((x) => wdOf(x) === "일")) e.push("일요일은 휴무입니다. 다른 날짜를 선택해 주세요.");
   if (!CLOTH_TIERS.some((t) => t.label === d.clothTier)) e.push("헌옷 수거 무게를 선택해 주세요.");
   if (!["있음", "없음"].includes(d.parking)) e.push("주차 등록 여부를 선택해 주세요.");
   if (!d.agreed) e.push("수거 불가 품목 분리 안내에 동의해 주세요.");
@@ -457,7 +469,9 @@ function validate(d, today = todayYmd()) {
 
 /* 당근 채팅에 붙여넣을 신청 내용 */
 function buildMessage(d) {
-  const md = d.pickupDate ? Number(d.pickupDate.slice(5, 7)) + "/" + Number(d.pickupDate.slice(8, 10)) + " (" + wdOf(d.pickupDate) + ")" : "-";
+  const md = d.pickupDate
+    ? d.pickupDate.split(", ").map((x) => Number(x.slice(5, 7)) + "/" + Number(x.slice(8, 10)) + " (" + wdOf(x) + ")").join(", ")
+    : "-";
   const lines = [
     "[수거 신청]",
     "닉네임: " + d.name,
