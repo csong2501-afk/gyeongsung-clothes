@@ -489,6 +489,7 @@ function buildMessage(d) {
 }
 
 let lastMessage = "";
+let lastErr = "";
 const SHEET_URL = "https://script.google.com/macros/s/AKfycby8rwKX913hX_2sHCtAijr8X0MFVt_MaUDUAjMjxW1SveDZCWJPGlDr6-00KY2kBB8z/exec"; /* 구글 앱스크립트 웹앱 주소를 여기에 넣습니다 */
 $("resvForm").addEventListener("submit", (ev) => {
   ev.preventDefault();
@@ -514,7 +515,7 @@ const RESULT_TEXT = {
 function showResult(status) {
   const [t, p] = RESULT_TEXT[status] || RESULT_TEXT.error;
   $("resTitle").textContent = t;
-  $("resDesc").textContent = p;
+  $("resDesc").textContent = status === "error" && lastErr ? p + " [오류: " + lastErr + "]" : p;
   $("result").hidden = false;
   $("result").scrollIntoView({ behavior: "smooth", block: "center" });
 }
@@ -527,6 +528,7 @@ async function sendToSheet(d, message) {
     await fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...d, message }) });
     return "created";
   } catch (e) {
+    lastErr = (e && e.message) ? e.message : String(e);
     return "error";
   }
 }
