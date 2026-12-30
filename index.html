@@ -18,11 +18,7 @@
   --f-body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  color-scheme:dark;
-  --bg:#111813; --surface:#18221b; --ink:#e8efe8; --muted:#c3d2c5; --line:#2b3a2f;
-  --green:#5fbf72; --green-2:#7fd48f; --leaf:#1f3324; --warn:#ef8a62; --warn-bg:#3a2118; --paper:#1c271f;
-  --amber:#f0c060; --amber-bg:#3a2e12}}
+/* 밝은 화면으로 고정 (휴대폰·PC의 다크모드와 상관없이) */
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#111813; --surface:#18221b; --ink:#e8efe8; --muted:#c3d2c5; --line:#2b3a2f;
