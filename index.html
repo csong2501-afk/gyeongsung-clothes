@@ -523,9 +523,9 @@ function showResult(status) {
 async function sendToSheet(d, message) {
   if (!SHEET_URL) return "created";
   try {
-    const res = await fetch(SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...d, message }) });
-    const json = await res.json();
-    return json.status || "error";
+    /* 구글 웹앱은 응답을 페이지가 읽을 수 없어서(no-cors) 보내기만 하고, 보내기에 성공하면 접수 완료로 처리합니다 */
+    await fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...d, message }) });
+    return "created";
   } catch (e) {
     return "error";
   }
